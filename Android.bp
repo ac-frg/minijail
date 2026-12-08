@@ -116,7 +116,7 @@ cc_genrule {
     product_available: true,
     recovery_available: true,
     tool_files: ["gen_syscalls.sh"],
-    cmd: "$(location gen_syscalls.sh) $(in) $(out)",
+    cmd: "bash $(location gen_syscalls.sh) $(in) $(out)",
     srcs: [":libminijail_gen_syscall_obj"],
     out: ["libsyscalls.c"],
     apex_available: [
@@ -156,7 +156,7 @@ cc_genrule {
     product_available: true,
     recovery_available: true,
     tool_files: ["gen_constants.sh"],
-    cmd: "$(location gen_constants.sh) $(in) $(out)",
+    cmd: "bash $(location gen_constants.sh) $(in) $(out)",
     srcs: [":libminijail_gen_constants_obj"],
     out: ["libconstants.c"],
     apex_available: [
