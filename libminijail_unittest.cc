@@ -258,6 +258,29 @@ TEST_F(MarshalTest, profile_flags) {
   }
 }
 
+TEST_F(MarshalTest, truncated) {
+  ASSERT_EQ(0, minijail_bind(m_, "/var", "/var", false));
+  ASSERT_EQ(0, minijail_bind(m_, "/tmp", "/tmp", false));
+  ASSERT_EQ(0, minijail_add_to_cgroup(m_, "/sys/fs/cgroup/test/tasks"));
+  ASSERT_EQ(1, minijail_add_fs_restriction_ro(m_, "/var"));
+  ASSERT_EQ(1, minijail_add_fs_restriction_ro(m_, "/tmp"));
+  size_ = minijail_size(m_);
+  ASSERT_LE(size_, sizeof(buf_));
+  ASSERT_EQ(0, minijail_marshal(m_, buf_, sizeof(buf_)));
+  for (size_t len = 0; len < size_; ++len) {
+    const ScopedMinijail j(minijail_new());
+    EXPECT_EQ(-EINVAL, minijail_unmarshal(j.get(), buf_, len)) << "len=" << len;
+  }
+  EXPECT_EQ(0, minijail_unmarshal(j_, buf_, size_));
+}
+
+TEST_F(MarshalTest, zero_fs_rules_fd) {
+  ASSERT_EQ(0, minijail_marshal(m_, buf_, sizeof(buf_)));
+  ASSERT_GE(size_, sizeof(int));
+  memset(buf_ + size_ - sizeof(int), 0, sizeof(int));
+  EXPECT_EQ(0, minijail_unmarshal(j_, buf_, size_));
+}
+
 TEST(KillTest, running_process) {
   const ScopedMinijail j(minijail_new());
   char* const argv[] = {"sh", "-c", "sleep 1000", nullptr};

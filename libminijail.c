@@ -1899,11 +1899,12 @@ int minijail_unmarshal(struct minijail *j, char *serialized, size_t length)
 	j->fs_rules_count = 0;
 	for (i = 0; i < fs_rules_count; ++i) {
 		const char *path = consumestr(&serialized, &length);
+		if (!path)
+			goto bad_fs_rules;
 		uint64_t landlock_flags;
 		void *landlock_flags_bytes =
 		    consumebytes(sizeof(landlock_flags), &serialized, &length);
-
-		if (!path)
+		if (!landlock_flags_bytes)
 			goto bad_fs_rules;
 		memcpy(&landlock_flags, landlock_flags_bytes,
 		       sizeof(landlock_flags));
@@ -1915,17 +1916,17 @@ int minijail_unmarshal(struct minijail *j, char *serialized, size_t length)
 	/* Unmarshal fs_rules_fd. */
 	void *fs_rules_fd_bytes =
 	    consumebytes(sizeof(j->fs_rules_fd), &serialized, &length);
+	if (!fs_rules_fd_bytes)
+		goto bad_fs_rules;
 	memcpy(&j->fs_rules_fd, fs_rules_fd_bytes, sizeof(j->fs_rules_fd));
-	if (!j->fs_rules_fd)
-		goto bad_cgroups;
 
 	if (j->seccomp_policy_path) { /* stale pointer */
 		char *seccomp_policy_path = consumestr(&serialized, &length);
 		if (!seccomp_policy_path)
-			goto bad_cgroups;
+			goto bad_fs_rules;
 		j->seccomp_policy_path = strdup(seccomp_policy_path);
 		if (!j->seccomp_policy_path)
-			goto bad_cgroups;
+			goto bad_fs_rules;
 	}
 
 	return 0;
@@ -1936,14 +1937,14 @@ int minijail_unmarshal(struct minijail *j, char *serialized, size_t length)
 	 * 	free(j->seccomp_policy_path);
 	 */
 
-bad_cgroups:
-	free_mounts_list(j);
-	free_remounts_list(j);
-	for (i = 0; i < j->cgroup_count; ++i)
-		free(j->cgroups[i]);
 bad_fs_rules:
 	free_fs_rules_list(j);
+bad_cgroups:
+	for (i = 0; i < j->cgroup_count; ++i)
+		free(j->cgroups[i]);
 bad_mounts:
+	free_mounts_list(j);
+	free_remounts_list(j);
 	if (j->filter_prog && j->filter_prog->filter)
 		free(j->filter_prog->filter);
 bad_filter_prog_instrs:
@@ -1970,6 +1971,8 @@ clear_pointers:
 	j->chrootdir = NULL;
 	j->hostname = NULL;
 	j->alt_syscall_table = NULL;
+	j->filter_prog = NULL;
+	j->mounts_count = 0;
 	j->cgroup_count = 0;
 	j->fs_rules_count = 0;
 	j->seccomp_policy_path = NULL;
